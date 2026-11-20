@@ -5,6 +5,32 @@
 //! `custom_a` = 48-bit Unix ms timestamp; `custom_b` = dc(3)|worker(8)|counter_hi(1);
 //! `custom_c` = shard(16)|counter_lo(20)|rand(26); version=0b1000, variant=0b10.
 //! Collision safety follows the UUIDP "Cluster" scheme (random start + monotonic counter).
+//!
+//! # 同步入口（无异步运行时场景）
+//! ```
+//! use nebulaid::core::algorithm::uuid_v8::{UuidV8Impl, UuidV8LayoutInfo};
+//! use nebulaid::core::algorithm::GenerateContext;
+//!
+//! let algo = UuidV8Impl::new(0, 0, 1000);
+//! let ctx = GenerateContext {
+//!     workspace_id: "ws".into(),
+//!     group_id: "grp".into(),
+//!     biz_tag: "order".into(),
+//!     ..Default::default()
+//! };
+//! // 同步生成，与 async 的 IdAlgorithm::generate 共享同一内核。
+//! let id = algo.generate_sync(&ctx).expect("sync generation succeeds");
+//! // 归属三元组经 as_u128 → parse → verify_attribution 可验证。
+//! let parsed = UuidV8LayoutInfo::parse(id.as_u128());
+//! assert_eq!(
+//!     UuidV8LayoutInfo::verify_attribution(&parsed, "ws", "grp", "order"),
+//!     Some(true)
+//! );
+//! assert_eq!(
+//!     UuidV8LayoutInfo::verify_attribution(&parsed, "ws", "grp", "other"),
+//!     Some(false)
+//! );
+//! ```
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -87,6 +113,10 @@ pub struct ParsedUuidV8Id {
 }
 
 /// UUID v8 位布局反解（feature `uuid-v8`）。
+///
+/// 由 [`UuidV8Impl::generate_sync`] 或 [`IdAlgorithm::generate`] 生成的 ID 均可经
+/// [`UuidV8LayoutInfo::parse`] 与 [`UuidV8LayoutInfo::verify_attribution`] 校验归属；
+/// 两入口共享同一内核，解析语义不变（同步入口不额外等待时钟回拨）。
 pub struct UuidV8LayoutInfo;
 
 impl UuidV8LayoutInfo {
@@ -132,6 +162,13 @@ impl UuidV8LayoutInfo {
 }
 
 /// 时间有序 v8 UUID 算法实现。
+///
+/// 生成入口有两条，共享同一内核 `generate_inner`：
+/// - 同步：[`UuidV8Impl::generate_sync`] —— 无异步运行时的签发路径（认证 jti、凭证标识等）；
+/// - 异步：[`IdAlgorithm::generate`] / [`IdAlgorithm::batch_generate`] —— 异步调用方。
+///
+/// 两入口对时钟回拨的处理完全一致：超过 `clock_drift_threshold_ms` 即 fail-fast
+/// 返回 [`CoreError::ClockMovedBackward`]，均不做睡眠等待（与 async 入口无行为差异）。
 pub struct UuidV8Impl {
     last_timestamp: AtomicU64,
     counter: AtomicU64,
@@ -171,6 +208,16 @@ impl UuidV8Impl {
             random_source,
             shard_cache: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// 同步生成单个时间有序 v8 UUID。
+    ///
+    /// 与 [`IdAlgorithm::generate`] 共享同一内核（`generate_inner`），行为完全一致：
+    /// 时钟回拨超过 `clock_drift_threshold_ms` 时 fail-fast 返回
+    /// [`CoreError::ClockMovedBackward`]，不做睡眠等待；适用于无异步运行时的
+    /// 同步签发路径（认证 jti、凭证标识等）。
+    pub fn generate_sync(&self, ctx: &GenerateContext) -> Result<Id> {
+        self.generate_inner(ctx)
     }
 
     fn rand26(&self) -> u64 {
@@ -285,6 +332,8 @@ impl Default for UuidV8Impl {
 
 #[async_trait]
 impl IdAlgorithm for UuidV8Impl {
+    /// 异步生成入口。同步调用方请用 [`UuidV8Impl::generate_sync`]；两者共享同一内核，
+    /// 时钟回拨超过阈值时同样 fail-fast 返回错误，不做睡眠等待。
     async fn generate(&self, ctx: &GenerateContext) -> Result<Id> {
         self.generate_inner(ctx)
     }
@@ -565,6 +614,60 @@ mod tests {
         let algo = UuidV8Impl::new_with_source(0, 0, 1000, RandomSource::Timer);
         let id = algo.generate(&ctx()).await.expect("生成成功");
         assert!(id.as_u128() > 0);
+    }
+
+    #[test]
+    fn test_generate_sync_unique_and_monotonic_timestamp_timer_source() {
+        // 同步入口与 async 共享内核：1000 次连续生成无重复，且时间戳段非递减。
+        // 注意：21 位 counter 在随机起点接近上限时会自然回绕，故 u128 全值并非
+        // 严格递增；算法的真实保证是「时间戳单调 + 每段内 ID 唯一」。
+        use crate::core::config::RandomSource;
+        let algo = UuidV8Impl::new_with_source(0, 0, 1000, RandomSource::Timer);
+        let c = ctx();
+        let mut seen = std::collections::HashSet::with_capacity(1000);
+        let mut last_ts: u64 = 0;
+        for _ in 0..1000 {
+            let id = algo.generate_sync(&c).expect("同步生成成功");
+            let v = id.as_u128();
+            assert!(seen.insert(v), "generate_sync 必须产生唯一 ID");
+            let ts = UuidV8LayoutInfo::parse(v).timestamp_ms;
+            assert!(ts >= last_ts, "generate_sync 的时间戳段必须非递减");
+            last_ts = ts;
+        }
+        assert_eq!(seen.len(), 1000);
+    }
+
+    #[test]
+    fn test_generate_sync_attribution_via_layout_parse() {
+        // 生成结果经 Uuid::as_u128 → parse → verify_attribution 可验证归属三元组。
+        let algo = UuidV8Impl::new(2, 5, 1000);
+        let c = GenerateContext {
+            workspace_id: "ws-attr".to_string(),
+            group_id: "grp-attr".to_string(),
+            biz_tag: "order".to_string(),
+            format: crate::core::types::id::IdFormat::Uuid,
+            ..Default::default()
+        };
+        let id = algo.generate_sync(&c).expect("同步生成成功");
+        let parsed = UuidV8LayoutInfo::parse(id.to_uuid_v8().as_u128());
+        assert_eq!(
+            UuidV8LayoutInfo::verify_attribution(&parsed, "ws-attr", "grp-attr", "order"),
+            Some(true)
+        );
+        assert_eq!(
+            UuidV8LayoutInfo::verify_attribution(&parsed, "ws-attr", "grp-attr", "wrong"),
+            Some(false)
+        );
+    }
+
+    #[test]
+    fn test_generate_sync_works_with_both_random_sources() {
+        use crate::core::config::RandomSource;
+        for source in [RandomSource::Timer, RandomSource::Csprng] {
+            let algo = UuidV8Impl::new_with_source(0, 0, 1000, source);
+            let id = algo.generate_sync(&ctx()).expect("同步生成成功");
+            assert!(id.as_u128() > 0, "生成的 ID 内核值必须非零");
+        }
     }
 }
 

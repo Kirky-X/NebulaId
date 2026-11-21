@@ -31,6 +31,11 @@ macro_rules! t {
 // Core namespace：核心业务逻辑
 pub mod core;
 
+// Auth e2e test helpers: test-only, and gated on `server` because the helpers
+// depend on server middleware (keeps --no-default-features test builds intact).
+#[cfg(all(test, feature = "server"))]
+pub(crate) mod test_support;
+
 // Server namespace：HTTP/gRPC 服务
 #[cfg(feature = "server")]
 pub mod server;

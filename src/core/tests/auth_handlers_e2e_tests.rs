@@ -16,7 +16,6 @@ use axum::{
     routing::get,
     Router,
 };
-use base64::Engine;
 use sdforge::tower::ServiceExt;
 use sdforge::validator::Validate;
 use sha2::Digest;
@@ -31,6 +30,7 @@ use crate::server::middleware::api_key_auth::{
     admin_required_middleware, auth_middleware_fn, ApiKeyAuth,
 };
 use crate::server::models::{BatchGenerateRequest, GenerateRequest};
+use crate::test_support::{api_key_header, basic_auth_header, build_test_router, make_request};
 
 // MockApiKeyRepo —— 参考 api_key_auth.rs 测试中的 mock 实现
 
@@ -177,13 +177,6 @@ fn make_mock_repo() -> MockApiKeyRepo {
     MockApiKeyRepo { keys: mock_keys }
 }
 
-/// 构造挂载了 auth middleware 的测试 Router，handler 返回 200 OK。
-fn build_auth_router(auth: Arc<ApiKeyAuth>) -> Router {
-    Router::new()
-        .route("/test", get(|| async { "ok" }))
-        .layer(from_fn_with_state(auth, auth_middleware_fn))
-}
-
 /// 构造挂载 auth middleware 且 handler 回显注入 ApiKeyRole 的 Router。
 fn build_role_check_router(auth: Arc<ApiKeyAuth>) -> Router {
     Router::new()
@@ -205,27 +198,6 @@ fn build_admin_router() -> Router {
     Router::new()
         .route("/test", get(|| async { "ok" }))
         .layer(from_fn(admin_required_middleware))
-}
-
-/// 构造 Basic 认证头：`Basic base64(key_id:key_secret)`。
-fn basic_auth_header(key_id: &str, key_secret: &str) -> String {
-    let credentials = format!("{}:{}", key_id, key_secret);
-    let encoded = base64::engine::general_purpose::STANDARD.encode(credentials);
-    format!("Basic {}", encoded)
-}
-
-/// 构造 ApiKey 认证头：`ApiKey key_id:key_secret`。
-fn api_key_header(key_id: &str, key_secret: &str) -> String {
-    format!("ApiKey {}:{}", key_id, key_secret)
-}
-
-/// 构造一个 GET /test 请求，可选携带 Authorization 头。
-fn make_request(auth_header: Option<&str>) -> Request<Body> {
-    let mut builder = Request::builder().uri("/test").method("GET");
-    if let Some(value) = auth_header {
-        builder = builder.header("authorization", value);
-    }
-    builder.body(Body::empty()).unwrap()
 }
 
 /// 构造一个携带指定 ApiKeyRole 扩展的 GET /test 请求。
@@ -254,7 +226,7 @@ async fn read_body_to_string(body: Body) -> String {
 async fn e2e_auth_middleware_basic_auth_success() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     let header = basic_auth_header("user-key", "user-secret");
     let resp = router.oneshot(make_request(Some(&header))).await.unwrap();
@@ -268,7 +240,7 @@ async fn e2e_auth_middleware_basic_auth_success() {
 async fn e2e_auth_middleware_api_key_auth_success() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     let header = api_key_header("user-key", "user-secret");
     let resp = router.oneshot(make_request(Some(&header))).await.unwrap();
@@ -282,7 +254,7 @@ async fn e2e_auth_middleware_api_key_auth_success() {
 async fn e2e_auth_middleware_missing_authorization_returns_401() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     let resp = router.oneshot(make_request(None)).await.unwrap();
 
@@ -295,7 +267,7 @@ async fn e2e_auth_middleware_missing_authorization_returns_401() {
 async fn e2e_auth_middleware_invalid_base64_returns_401() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     // "Basic !!!" 不是合法的 base64
     let resp = router
@@ -312,7 +284,7 @@ async fn e2e_auth_middleware_invalid_base64_returns_401() {
 async fn e2e_auth_middleware_empty_credentials_returns_401() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     // base64(":") 编码后是空 key_id 与空 key_secret
     let header = basic_auth_header("", "");
@@ -327,7 +299,7 @@ async fn e2e_auth_middleware_empty_credentials_returns_401() {
 async fn e2e_auth_middleware_wrong_secret_returns_401() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     let header = basic_auth_header("user-key", "wrong-secret");
     let resp = router.oneshot(make_request(Some(&header))).await.unwrap();
@@ -357,7 +329,7 @@ async fn e2e_auth_middleware_disabled_injects_anonymous_role() {
 async fn e2e_auth_failure_rate_blocks_after_10_failures() {
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     // 连续发送 10 次错误密钥请求触发失败计数（每次返回 401）
     let bad_header = basic_auth_header("user-key", "wrong");
@@ -386,7 +358,7 @@ async fn e2e_auth_failure_rate_allows_after_window_expires() {
     // 故以「<10 次失败仍放行」验证窗口边界：9 次失败后第 10 次仍 401 而非 429。
     let repo = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth = Arc::new(ApiKeyAuth::new(repo, true));
-    let router = build_auth_router(auth);
+    let router = build_test_router(auth);
 
     let bad_header = basic_auth_header("user-key", "wrong");
     for _ in 0..9 {
@@ -412,7 +384,7 @@ async fn e2e_auth_failure_rate_allows_after_window_expires() {
     // 补充验证：失败计数 <10 时，有效凭证仍能成功认证
     let repo2 = Arc::new(make_mock_repo()) as Arc<dyn ApiKeyRepository>;
     let auth2 = Arc::new(ApiKeyAuth::new(repo2, true));
-    let router2 = build_auth_router(auth2);
+    let router2 = build_test_router(auth2);
     // 预先制造 5 次失败
     for _ in 0..5 {
         let _ = router2
@@ -1147,7 +1119,7 @@ mod auth_cache_wiring {
             .with_auth_cache(cache),
         );
 
-        let app = build_auth_router(Arc::new(auth));
+        let app = build_test_router(Arc::new(auth));
         let header = basic_auth_header("cache-key", "cache-secret");
 
         // 吊销前：200，且第二次请求命中缓存

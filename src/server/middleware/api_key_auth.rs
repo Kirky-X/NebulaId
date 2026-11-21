@@ -624,6 +624,8 @@ mod tests {
     use sha2::Digest;
     use uuid::Uuid;
 
+    use crate::test_support::{api_key_header, basic_auth_header, build_test_router, make_request};
+
     #[derive(Clone)]
     struct MockApiKeyRepo {
         keys: std::collections::HashMap<String, (String, ApiKeyRole)>,
@@ -795,30 +797,6 @@ mod tests {
             ),
         );
         MockApiKeyRepo { keys: mock_keys }
-    }
-
-    fn build_test_router(auth: Arc<ApiKeyAuth>) -> Router {
-        Router::new()
-            .route("/test", get(|| async { "ok" }))
-            .layer(from_fn_with_state(auth, auth_middleware_fn))
-    }
-
-    fn basic_auth_header(key_id: &str, key_secret: &str) -> String {
-        let credentials = format!("{}:{}", key_id, key_secret);
-        let encoded = base64::engine::general_purpose::STANDARD.encode(credentials);
-        format!("Basic {}", encoded)
-    }
-
-    fn api_key_header(key_id: &str, key_secret: &str) -> String {
-        format!("ApiKey {}:{}", key_id, key_secret)
-    }
-
-    fn make_request(auth_header: Option<&str>) -> Request<Body> {
-        let mut builder = Request::builder().uri("/test").method("GET");
-        if let Some(value) = auth_header {
-            builder = builder.header("authorization", value);
-        }
-        builder.body(Body::empty()).unwrap()
     }
 
     // Constructor tests

@@ -83,53 +83,12 @@ TEST_WORKSPACE="${TEST_WORKSPACE:-concurrency}"
 TEST_GROUP="${TEST_GROUP:-test}"
 CLEANUP_ENABLED="${CLEANUP_ENABLED:-true}"
 
-# ========== 清理函数 ==========
-cleanup_test_data() {
-    if [ "$CLEANUP_ENABLED" != "true" ]; then
-        echo "[INFO] 清理已禁用 (CLEANUP_ENABLED=false)"
-        return 0
-    fi
-
-    echo "[INFO] 清理测试数据..."
-    local cleanup_count=0
-
-    # 清理临时文件
-    if [ -n "${TMPDIR:-}" ] && [ -d "${TMPDIR:-}" ]; then
-        rm -rf "$TMPDIR" 2>/dev/null && cleanup_count=$((cleanup_count + 1))
-    fi
-
-    echo "[INFO] 清理完成，清理项: $cleanup_count"
-}
-
+# ========== 清理函数（实现见 lib.sh）==========
 # 注册清理函数（脚本退出时执行）
 trap cleanup_test_data EXIT
 
-# ========== 测试报告 ==========
+# ========== 测试报告（init_report/log_result 见 lib.sh）==========
 REPORT_FILE="${REPORT_FILE:-}"
-init_report() {
-    local timestamp=$(date +%Y%m%d_%H%M%S)
-    REPORT_FILE="concurrency_test_results_${timestamp}.txt"
-
-    cat > "$REPORT_FILE" << EOF
-========================================
-数据库并发测试报告
-========================================
-生成时间: $(date)
-API 地址: $(get_api_base)
-工作空间: $TEST_WORKSPACE
-========================================
-
-EOF
-    echo "[INFO] 报告文件: $REPORT_FILE"
-}
-
-log_result() {
-    local test_name="$1"
-    local status="$2"
-    local details="$3"
-
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] [$status] $test_name: $details" >> "$REPORT_FILE"
-}
 
 echo "=========================================="
 echo "数据库并发测试 - 号段分配安全性"
@@ -137,8 +96,8 @@ echo "=========================================="
 echo "[INFO] API 地址: $(get_api_base)"
 echo "[INFO] 工作空间: $TEST_WORKSPACE"
 
-# 初始化报告
-init_report
+# 初始化报告（报告前缀 concurrency，与既有按前缀检索用法保持一致）
+init_report "数据库并发" concurrency "数据库并发测试报告" "工作空间: $TEST_WORKSPACE"
 
 # 清理之前的测试数据
 echo -e "\n【0】初始化测试环境"

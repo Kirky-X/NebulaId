@@ -448,10 +448,22 @@ print_test_summary() {
 # ========== 报告生成 ==========
 
 # 初始化测试报告（统一格式）
+# 用法: init_report <test_name> [report_prefix] [report_title] [extra_header_line]
+#   report_prefix     缺省 "${test_name,,}"
+#   report_title      缺省 "${test_name} 测试报告"
+#   extra_header_line 缺省为空；非空时插入在 API 地址与结尾分隔线之间
 init_report() {
     local test_name="${1:-Test}"
+    local report_prefix="${2:-${test_name,,}}"
+    local report_title="${3:-${test_name} 测试报告}"
+    local extra_header_line="${4:-}"
+    local extra_header_block=""
+    if [ -n "$extra_header_line" ]; then
+        extra_header_block="${extra_header_line}
+"
+    fi
     local timestamp=$(date +%Y%m%d_%H%M%S)
-    REPORT_FILE="${test_name,,}_test_results_${timestamp}.txt"
+    REPORT_FILE="${report_prefix}_test_results_${timestamp}.txt"
 
     # 重置计数器
     init_test_counters
@@ -459,14 +471,32 @@ init_report() {
     # 创建报告文件
     cat > "$REPORT_FILE" << EOF
 ========================================
-${test_name} 测试报告
+${report_title}
 ========================================
 生成时间: $(date)
 API 地址: $(get_api_base)
-========================================
+${extra_header_block}========================================
 
 EOF
     echo "[INFO] 报告文件: $REPORT_FILE"
+}
+
+# 清理测试数据（由各脚本注册到 EXIT trap）
+cleanup_test_data() {
+    if [ "$CLEANUP_ENABLED" != "true" ]; then
+        echo "[INFO] 清理已禁用 (CLEANUP_ENABLED=false)"
+        return 0
+    fi
+
+    echo "[INFO] 清理测试数据..."
+    local cleanup_count=0
+
+    # 清理临时文件
+    if [ -n "${TMPDIR:-}" ] && [ -d "${TMPDIR:-}" ]; then
+        rm -rf "$TMPDIR" 2>/dev/null && cleanup_count=$((cleanup_count + 1))
+    fi
+
+    echo "[INFO] 清理完成，清理项: $cleanup_count"
 }
 
 # 记录测试结果到报告

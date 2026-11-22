@@ -6,6 +6,11 @@
 //! 认证与请求验证端到端测试：Basic/ApiKey 解析、禁用注入 Anonymous、失败限流、
 //! Admin 权限 fail-closed、Generate/BatchGenerate 字段边界；用 axum oneshot 走完整链路。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -63,7 +68,7 @@ impl ApiKeyRepository for MockApiKeyRepo {
                 rate_limit: 10000,
                 enabled: true,
                 expires_at: None,
-                created_at: chrono::Utc::now().naive_utc(),
+                created_at: OffsetDateTime::now_utc().naive_utc(),
             },
             key_secret: "mock_secret".to_string(),
             grace_expires_at: None,
@@ -608,8 +613,8 @@ mod biz_tag_tenant_isolation {
             base_step: 100,
             max_step: 1000,
             datacenter_ids: vec![0],
-            created_at: chrono::Utc::now().naive_utc(),
-            updated_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
+            updated_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
@@ -930,7 +935,7 @@ mod auth_cache_wiring {
             enabled: true,
             expires_at: None,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         };
         repo.expect_get_api_key_by_id()
             .withf(|key_id: &str| key_id == "cache-key")
@@ -1282,7 +1287,7 @@ mod admin_key_guard_e2e {
                 enabled: row.enabled,
                 expires_at: None,
                 last_used_at: None,
-                created_at: chrono::Utc::now().naive_utc(),
+                created_at: OffsetDateTime::now_utc().naive_utc(),
             }
         }
 

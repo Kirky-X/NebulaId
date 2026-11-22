@@ -1,6 +1,11 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::i18n::translate_with_locale;
 use crate::server::api_version::{api_version_middleware, API_V1};
 use crate::server::audit::{audit_middleware_fn, AuditLogger, AuditMiddleware};
@@ -1430,7 +1435,7 @@ mod tests {
                         rate_limit: 10000,
                         enabled: true,
                         expires_at: None,
-                        created_at: chrono::Utc::now().naive_utc(),
+                        created_at: OffsetDateTime::now_utc().naive_utc(),
                     },
                     key_secret: "mock_secret".to_string(),
                     grace_expires_at: None,
@@ -3883,8 +3888,8 @@ mod tests {
             base_step: 100,
             max_step: 1000,
             datacenter_ids: vec![0],
-            created_at: chrono::Utc::now().naive_utc(),
-            updated_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
+            updated_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
@@ -4084,8 +4089,8 @@ mod tests {
             name: "test-group".to_string(),
             description: Some("Test group".to_string()),
             max_biz_tags: 50,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
         }
     }
 

@@ -3,9 +3,12 @@
 
 //! 仓储层共享测试夹具（仅 `#[cfg(test)]` 编译）：Mock 连接、样例 Model、固定 UUID/时间 helper 与锁替身。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use dbnexus::sea_orm::{DatabaseBackend, MockDatabase};
+#[allow(unused_imports)]
+use time::PrimitiveDateTime;
 use uuid::Uuid;
 
 use crate::core::coordinator::{DistributedLock, LockError, LockGuard};
@@ -59,8 +62,10 @@ pub(crate) fn fixed_uuid(n: u8) -> Uuid {
 }
 
 #[allow(deprecated)] // 该 helper 需继续使用 deprecated API
-pub(crate) fn fixed_datetime(secs: i64) -> NaiveDateTime {
-    NaiveDateTime::from_timestamp_opt(secs, 0).unwrap()
+pub(crate) fn fixed_datetime(secs: i64) -> PrimitiveDateTime {
+    ::time::OffsetDateTime::from_unix_timestamp(secs)
+        .unwrap()
+        .naive_utc()
 }
 
 pub(crate) fn sample_workspace_model(id: Uuid, name: &str) -> WorkspaceModel {

@@ -147,13 +147,14 @@ mod mock_tests {
         api_key_entity, biz_tag_entity, group_entity, segment_entity, workspace_entity,
     };
     use crate::core::types::id::{AlgorithmType, IdFormat};
-    use chrono::NaiveDateTime;
     use dbnexus::sea_orm::{
         DatabaseBackend, DbErr, IntoMockRow, MockDatabase, MockExecResult, MockRow, QueryTrait,
         RuntimeErr,
     };
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::PrimitiveDateTime;
 
     // 语句超时
 

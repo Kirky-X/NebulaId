@@ -3,6 +3,11 @@
 
 //! ID 生成 / 解析 handlers（impl 拆分到子模块）。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::{CoreError, Id, Result};
 use crate::server::models::{
     BatchGenerateRequest, BatchGenerateResponse, DryRunReportResponse, DryRunRequest,
@@ -77,7 +82,7 @@ impl super::ApiHandlers {
         Ok(GenerateResponse {
             id: id.to_string(),
             algorithm: actual_algorithm.to_string(),
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc().to_rfc3339(),
         })
     }
 
@@ -156,7 +161,7 @@ impl super::ApiHandlers {
             ids: ids.iter().map(|id| id.to_string()).collect(),
             size: ids.len(),
             algorithm: algorithm_name,
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc().to_rfc3339(),
         })
     }
 
@@ -220,7 +225,7 @@ impl super::ApiHandlers {
             numeric_value: id.as_u128().to_string(),
             algorithm,
             metadata,
-            timestamp: chrono::Utc::now().to_rfc3339(),
+            timestamp: OffsetDateTime::now_utc().to_rfc3339(),
         })
     }
 
@@ -281,8 +286,10 @@ impl super::ApiHandlers {
         use crate::core::algorithm::uuid_v8::{UuidV8LayoutInfo, UuidV8LayoutInfo as Layout};
         let value = id.as_u128();
         let parsed = UuidV8LayoutInfo::parse(value);
-        let generated_at = chrono::DateTime::from_timestamp_millis(parsed.timestamp_ms as i64)
-            .map(|dt| dt.to_rfc3339());
+        let generated_at =
+            OffsetDateTime::from_unix_timestamp_nanos(parsed.timestamp_ms as i128 * 1_000_000)
+                .map(|dt| dt.to_rfc3339())
+                .ok();
         let verified = attribution
             .and_then(|a| Layout::verify_attribution(&parsed, &a.workspace, &a.group, &a.biz_tag));
         IdMetadataResponse {

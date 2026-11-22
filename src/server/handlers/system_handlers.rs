@@ -374,6 +374,8 @@ mod tests {
         DegradationManager, HealthStatus as CoreHealthStatus, IdGenerator as CoreIdGenerator,
     };
     use crate::core::database::{ApiKeyInfo, ApiKeyRepository, ApiKeyRole};
+    #[allow(unused_imports)]
+    use crate::core::time_ext::TimeCompat;
     use crate::core::types::{AlgorithmType, Id, IdBatch};
     use crate::core::{CoreError, Result};
     use crate::server::config::management::{ConfigManagementService, ConfigManager};
@@ -382,6 +384,8 @@ mod tests {
     use crate::server::models::*;
     use async_trait::async_trait;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::{Duration, OffsetDateTime};
     use uuid::Uuid;
 
     /// 生产形态的 ApiHandlers（真实 ConfigManager + MockIdGenerator），用于默认值断言。
@@ -1028,7 +1032,7 @@ mod tests {
             enabled: true,
             expires_at: None,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         };
 
         let mut mock_repo = MockSysMockApiKeyRepo::new();
@@ -1113,7 +1117,7 @@ mod tests {
             enabled: true,
             expires_at: None,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc() - chrono::Duration::days(90),
+            created_at: OffsetDateTime::now_utc().naive_utc() - Duration::days(90),
         };
 
         let mut mock_repo = MockSysMockApiKeyRepo::new();
@@ -1132,10 +1136,10 @@ mod tests {
                     rate_limit: 1000,
                     enabled: true,
                     expires_at: None,
-                    created_at: chrono::Utc::now().naive_utc(),
+                    created_at: OffsetDateTime::now_utc().naive_utc(),
                 },
                 key_secret: "new-secret".to_string(),
-                grace_expires_at: Some(chrono::Utc::now().naive_utc()),
+                grace_expires_at: Some(OffsetDateTime::now_utc().naive_utc()),
             })
         });
 

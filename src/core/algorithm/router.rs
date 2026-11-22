@@ -1,6 +1,9 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::algorithm::{
     AlgorithmBuilder, AlgorithmMetricsSnapshot, AuditEvent, AuditEventType, AuditResult,
     ClockResolution, DegradationManager, DynAuditLogger, GenerateContext, HealthStatus,
@@ -1356,7 +1359,7 @@ mod tests {
                 ids: vec![Id::from_u128(42); size],
                 algorithm: self.alg_type,
                 biz_tag: String::new(),
-                generated_at: chrono::Utc::now(),
+                generated_at: OffsetDateTime::now_utc(),
             })
         }
         fn health_check(&self) -> HealthStatus {
@@ -1468,7 +1471,7 @@ mod tests {
                     ids: vec![Id::from_u128(42); size],
                     algorithm: self.alg_type,
                     biz_tag: String::new(),
-                    generated_at: chrono::Utc::now(),
+                    generated_at: OffsetDateTime::now_utc(),
                 })
             }
         }
@@ -1532,7 +1535,7 @@ mod tests {
                 ids: vec![Id::from_u128(42); size],
                 algorithm: self.alg_type,
                 biz_tag: String::new(),
-                generated_at: chrono::Utc::now(),
+                generated_at: OffsetDateTime::now_utc(),
             })
         }
         fn health_check(&self) -> HealthStatus {
@@ -1610,7 +1613,7 @@ mod tests {
                     .collect(),
                 algorithm: self.alg_type,
                 biz_tag: String::new(),
-                generated_at: chrono::Utc::now(),
+                generated_at: OffsetDateTime::now_utc(),
             })
         }
 
@@ -2888,8 +2891,8 @@ mod tests {
             max_id: start + step as i64 - 1,
             step: step as u32,
             delta: 0,
-            created_at: chrono::Utc::now(),
-            updated_at: chrono::Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 

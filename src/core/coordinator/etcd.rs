@@ -6,6 +6,11 @@
 
 #![cfg(feature = "etcd")]
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use async_trait::async_trait;
 use parking_lot::RwLock;
 use std::collections::HashMap;
@@ -525,7 +530,7 @@ impl EtcdClusterHealthMonitor {
     }
 
     pub fn put_to_cache(&self, key: String, value: String, version: i64) {
-        let now = chrono::Utc::now().timestamp();
+        let now = OffsetDateTime::now_utc().timestamp();
         let entry = LocalCacheEntry {
             key: key.clone(),
             value,
@@ -1141,7 +1146,7 @@ impl EtcdDistributedLock {
         let lock_value = format!(
             "holder_pid={},ts={}",
             std::process::id(),
-            chrono::Utc::now().timestamp()
+            OffsetDateTime::now_utc().timestamp()
         );
 
         let succeeded = self

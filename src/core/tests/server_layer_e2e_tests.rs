@@ -846,7 +846,8 @@ async fn e2e_audit_logger_core_trait_impl_adapts_core_event() {
     use crate::core::algorithm::{
         AuditEvent as CoreAuditEvent, AuditLogger as CoreAuditLoggerTrait,
     };
-    use chrono::Utc;
+    #[allow(unused_imports)]
+    use time::OffsetDateTime;
 
     let logger = AuditLogger::new(100);
 
@@ -857,7 +858,7 @@ async fn e2e_audit_logger_core_trait_impl_adapts_core_event() {
         resource: "core_resource".to_string(),
         result: AuditResult::Success,
         details: Some(serde_json::json!({"k": "v"})),
-        timestamp: Utc::now(),
+        timestamp: OffsetDateTime::now_utc(),
     };
 
     // 须用完全限定语法调用 trait 方法：AuditLogger 有同名 inherent `log`，

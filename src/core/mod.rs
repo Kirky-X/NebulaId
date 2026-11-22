@@ -12,6 +12,7 @@ pub mod config;
 pub mod database;
 pub mod i18n;
 pub mod monitoring;
+pub(crate) mod time_ext;
 pub mod types;
 
 // Coordinator module (按 feature 条件编译)

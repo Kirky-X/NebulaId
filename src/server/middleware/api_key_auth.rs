@@ -1,6 +1,11 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::database::{ApiKeyRepository, AuthenticatedKey};
 use axum::body::Body;
 use axum::extract::State;
@@ -653,7 +658,7 @@ mod tests {
                     rate_limit: 10000,
                     enabled: true,
                     expires_at: None,
-                    created_at: chrono::Utc::now().naive_utc(),
+                    created_at: OffsetDateTime::now_utc().naive_utc(),
                 },
                 key_secret: "mock_secret".to_string(),
                 grace_expires_at: None,
@@ -1380,7 +1385,7 @@ mod tests {
         use crate::server::handlers::mock_tests::MockApiKeyRepository;
 
         fn info() -> crate::core::database::ApiKeyInfo {
-            let now = chrono::Utc::now().naive_utc();
+            let now = OffsetDateTime::now_utc().naive_utc();
             crate::core::database::ApiKeyInfo {
                 id: Uuid::new_v4(),
                 key_id: "k".to_string(),

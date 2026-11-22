@@ -4,6 +4,8 @@
 use dbnexus::sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::fmt;
+#[allow(unused_imports)]
+use time::PrimitiveDateTime;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "workspaces", schema_name = "nebula_id")]
@@ -16,8 +18,8 @@ pub struct Model {
     pub status: String,
     pub max_groups: i32,
     pub max_biz_tags: i32,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
+    pub created_at: PrimitiveDateTime,
+    pub updated_at: PrimitiveDateTime,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -42,8 +44,8 @@ pub struct Workspace {
     pub status: WorkspaceStatus,
     pub max_groups: i32,
     pub max_biz_tags: i32,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
+    pub created_at: PrimitiveDateTime,
+    pub updated_at: PrimitiveDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

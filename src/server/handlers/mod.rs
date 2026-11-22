@@ -5,6 +5,13 @@
 //!
 //! `ApiHandlers` 定义在此；各域方法 impl 拆分到子模块，mod.rs 只放 pub 类型与 re-export。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::Duration;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::database::ApiKeyRepository;
 use crate::server::config::management::ConfigManagementService;
 use std::sync::Arc;
@@ -222,8 +229,8 @@ pub(crate) mod mock_tests {
             base_step: 100,
             max_step: 1000,
             datacenter_ids: vec![0],
-            created_at: chrono::Utc::now().naive_utc(),
-            updated_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
+            updated_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
@@ -235,8 +242,8 @@ pub(crate) mod mock_tests {
             status: "active".to_string(),
             max_groups: 10,
             max_biz_tags: 100,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
             user_api_key: None,
         }
     }
@@ -249,8 +256,8 @@ pub(crate) mod mock_tests {
             name: "test-group".to_string(),
             description: Some("Test group".to_string()),
             max_biz_tags: 50,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
         }
     }
 
@@ -266,7 +273,7 @@ pub(crate) mod mock_tests {
                 rate_limit: 10000,
                 enabled: true,
                 expires_at: None,
-                created_at: chrono::Utc::now().naive_utc(),
+                created_at: OffsetDateTime::now_utc().naive_utc(),
             },
             key_secret: "test-secret-value-12345".to_string(),
             grace_expires_at: None,
@@ -286,7 +293,7 @@ pub(crate) mod mock_tests {
             enabled: true,
             expires_at: None,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
@@ -1430,7 +1437,7 @@ pub(crate) mod mock_tests {
     async fn test_rotate_response_exposes_grace_expiry() {
         let mut with_grace = test_api_key_with_secret();
         with_grace.grace_expires_at =
-            Some(chrono::Utc::now().naive_utc() + chrono::Duration::hours(1));
+            Some(OffsetDateTime::now_utc().naive_utc() + Duration::hours(1));
         let mut mock_repo = MockApiKeyRepository::new();
         mock_repo
             .expect_rotate_api_key()
@@ -1445,16 +1452,16 @@ pub(crate) mod mock_tests {
         let echoed = response
             .grace_expires_at
             .expect("开启宽限期时必须回显截止时间");
-        let parsed = chrono::DateTime::parse_from_rfc3339(&echoed)
+        let parsed = crate::core::time_ext::parse_from_rfc3339(&echoed)
             .unwrap_or_else(|e| panic!("{echoed} 不是 RFC3339: {e}"));
         assert!(
-            parsed > chrono::Utc::now(),
+            parsed > OffsetDateTime::now_utc(),
             "截止时间必须晚于当前时间，实际 {echoed}"
         );
         // naive UTC → RFC3339 不得按本地时区偏移，否则跨时区部署时回显值失真
         assert_eq!(
             parsed.offset(),
-            &chrono::FixedOffset::east_opt(0).expect("UTC"),
+            time::UtcOffset::UTC,
             "截止时间必须以 UTC 表示，实际 {echoed}"
         );
     }

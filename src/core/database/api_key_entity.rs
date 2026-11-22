@@ -1,9 +1,16 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use dbnexus::sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::fmt;
+#[allow(unused_imports)]
+use time::PrimitiveDateTime;
 
 use super::connection::NEBULA_SCHEMA;
 
@@ -20,7 +27,7 @@ pub struct Model {
     pub prev_secret_hash: Option<String>,
     /// 宽限期绝对到期时刻（UTC）；`None` = 无生效宽限期。
     /// 到期后 `prev_secret_hash` 不再被采信（惰性判定，见 `validate_api_key`）。
-    pub rotate_expires_at: Option<DateTime>,
+    pub rotate_expires_at: Option<PrimitiveDateTime>,
     pub key_prefix: String,
     #[sea_orm(column_name = "role")]
     pub role: String,
@@ -29,10 +36,10 @@ pub struct Model {
     pub description: Option<String>,
     pub rate_limit: i32,
     pub enabled: bool,
-    pub expires_at: Option<DateTime>,
-    pub last_used_at: Option<DateTime>,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
+    pub expires_at: Option<PrimitiveDateTime>,
+    pub last_used_at: Option<PrimitiveDateTime>,
+    pub created_at: PrimitiveDateTime,
+    pub updated_at: PrimitiveDateTime,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -89,9 +96,9 @@ pub struct ApiKey {
     pub description: Option<String>,
     pub rate_limit: i32,
     pub enabled: bool,
-    pub expires_at: Option<DateTime>,
-    pub last_used_at: Option<DateTime>,
-    pub created_at: DateTime,
+    pub expires_at: Option<PrimitiveDateTime>,
+    pub last_used_at: Option<PrimitiveDateTime>,
+    pub created_at: PrimitiveDateTime,
 }
 
 pub type ApiKeyInfo = ApiKey;
@@ -166,7 +173,7 @@ pub struct CreateApiKeyRequest {
     pub description: Option<String>,
     pub role: ApiKeyRole,
     pub rate_limit: Option<i32>,
-    pub expires_at: Option<DateTime>,
+    pub expires_at: Option<PrimitiveDateTime>,
     pub key_secret: Option<String>, // Some 时使用给定 secret，不再生成
     pub key_id: Option<String>,     // Some 时使用给定 key_id，不再生成
 }
@@ -181,8 +188,8 @@ pub struct ApiKeyResponse {
     pub role: ApiKeyRole,
     pub rate_limit: i32,
     pub enabled: bool,
-    pub expires_at: Option<DateTime>,
-    pub created_at: DateTime,
+    pub expires_at: Option<PrimitiveDateTime>,
+    pub created_at: PrimitiveDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -191,7 +198,7 @@ pub struct ApiKeyWithSecret {
     pub key_secret: String,
     /// 本次轮换后的宽限期截止时刻（UTC）；`None` = 未开启宽限期（默认）或新建 key。
     /// 调用方据此知道上一代凭证何时彻底失效。
-    pub grace_expires_at: Option<DateTime>,
+    pub grace_expires_at: Option<PrimitiveDateTime>,
 }
 
 impl From<Model> for ApiKey {
@@ -253,7 +260,7 @@ mod tests {
     use super::*;
 
     fn sample_model() -> Model {
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         Model {
             id: uuid::Uuid::new_v4(),
             key_id: "test-key-id".to_string(),

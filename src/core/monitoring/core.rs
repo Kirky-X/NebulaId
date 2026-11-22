@@ -6,7 +6,13 @@
 //! `--features alerting` 启用（CI 经 --all-features 覆盖）；指标采集在 core/types/metrics.rs。
 
 #[cfg(feature = "alerting")]
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[cfg(feature = "alerting")]
 use crate::core::types::GlobalMetrics;
+#[cfg(feature = "alerting")]
+use time::OffsetDateTime;
+
 #[cfg(feature = "alerting")]
 use arc_swap::ArcSwap;
 #[cfg(feature = "alerting")]
@@ -96,8 +102,8 @@ pub struct Alert {
     pub status: AlertStatus,
     pub message: String,
     pub labels: HashMap<String, String>,
-    pub starts_at: chrono::DateTime<chrono::Utc>,
-    pub ends_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub starts_at: OffsetDateTime,
+    pub ends_at: Option<OffsetDateTime>,
     pub generator: String,
     pub current_value: Option<String>,
 }
@@ -117,7 +123,7 @@ impl Alert {
             status: AlertStatus::Pending,
             message,
             labels,
-            starts_at: chrono::Utc::now(),
+            starts_at: OffsetDateTime::now_utc(),
             ends_at: None,
             generator: "nebula-id".to_string(),
             current_value,
@@ -126,12 +132,12 @@ impl Alert {
 
     pub fn fire(&mut self) {
         self.status = AlertStatus::Firing;
-        self.starts_at = chrono::Utc::now();
+        self.starts_at = OffsetDateTime::now_utc();
     }
 
     pub fn resolve(&mut self) {
         self.status = AlertStatus::Resolved;
-        self.ends_at = Some(chrono::Utc::now());
+        self.ends_at = Some(OffsetDateTime::now_utc());
     }
 
     pub fn is_firing(&self) -> bool {
@@ -1165,7 +1171,6 @@ pub fn default_alerting_config() -> AlertingConfig {
 #[cfg(all(test, feature = "alerting"))]
 mod tests {
     use super::*;
-    use crate::core::types::GlobalMetrics;
 
     #[test]
     fn test_alert_creation() {
@@ -1401,8 +1406,8 @@ mod tests {
         assert!(alert.ends_at.is_none());
         assert_eq!(alert.current_value, Some("v1".to_string()));
         // starts_at should be a real (recent) timestamp.
-        let now = chrono::Utc::now();
-        let diff = now.signed_duration_since(alert.starts_at);
+        let now = OffsetDateTime::now_utc();
+        let diff = now - alert.starts_at;
         assert!(diff.num_seconds().abs() < 5);
     }
 
@@ -1416,7 +1421,7 @@ mod tests {
             None,
         );
         let original_starts = alert.starts_at;
-        // Sleep slightly so chrono::Utc::now advances measurably.
+        // Sleep slightly so OffsetDateTime::now_utc advances measurably.
         std::thread::sleep(std::time::Duration::from_millis(10));
         alert.fire();
         assert_eq!(alert.status, AlertStatus::Firing);
@@ -1438,8 +1443,8 @@ mod tests {
         alert.resolve();
         assert_eq!(alert.status, AlertStatus::Resolved);
         let ends = alert.ends_at.expect("ends_at should be set after resolve");
-        let now = chrono::Utc::now();
-        let diff = now.signed_duration_since(ends);
+        let now = OffsetDateTime::now_utc();
+        let diff = now - ends;
         assert!(diff.num_seconds().abs() < 5);
     }
 

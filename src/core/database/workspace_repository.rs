@@ -4,6 +4,11 @@
 //! 工作区与工作区组仓储：`WorkspaceRepository` / `GroupRepository` trait 与 SeaORM 实现，
 //! 含关联 biz_tags 的级联读取与级联删除。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use async_trait::async_trait;
 use dbnexus::sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
@@ -79,8 +84,8 @@ impl WorkspaceRepository for SeaOrmRepository {
             status: Set(super::workspace_entity::WorkspaceStatus::Active.to_string()),
             max_groups: Set(workspace.max_groups.unwrap_or(10)), // 默认值
             max_biz_tags: Set(workspace.max_biz_tags.unwrap_or(100)), // 默认值
-            created_at: Set(chrono::Utc::now().naive_utc()),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            created_at: Set(OffsetDateTime::now_utc().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
         };
 
         let inserted = new_workspace.insert(&self.db).await.map_err(|e| {
@@ -152,7 +157,7 @@ impl WorkspaceRepository for SeaOrmRepository {
                 .unwrap_or(existing.status)),
             max_groups: Set(workspace.max_groups.unwrap_or(existing.max_groups)),
             max_biz_tags: Set(workspace.max_biz_tags.unwrap_or(existing.max_biz_tags)),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
             ..Default::default()
         };
 
@@ -336,8 +341,8 @@ impl GroupRepository for SeaOrmRepository {
             name: Set(group.name.clone()),
             description: Set(group.description.clone()),
             max_biz_tags: Set(group.max_biz_tags.unwrap_or(50)), // 默认值
-            created_at: Set(chrono::Utc::now().naive_utc()),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            created_at: Set(OffsetDateTime::now_utc().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
         };
 
         let inserted = new_group.insert(&self.db).await.map_err(|e| {
@@ -404,7 +409,7 @@ impl GroupRepository for SeaOrmRepository {
             name: Set(group.name.clone().unwrap_or(existing.name)),
             description: Set(group.description.clone().or(existing.description)),
             max_biz_tags: Set(group.max_biz_tags.unwrap_or(existing.max_biz_tags)),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
             ..Default::default()
         };
 
@@ -569,13 +574,14 @@ mod mock_tests {
         api_key_entity, biz_tag_entity, group_entity, segment_entity, workspace_entity,
     };
     use crate::core::types::id::{AlgorithmType, IdFormat};
-    use chrono::NaiveDateTime;
     use dbnexus::sea_orm::{
         DatabaseBackend, DbErr, IntoMockRow, MockDatabase, MockExecResult, MockRow, QueryTrait,
         RuntimeErr,
     };
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::PrimitiveDateTime;
 
     // WorkspaceRepository tests
 

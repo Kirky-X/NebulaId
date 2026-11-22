@@ -4,11 +4,15 @@
 //! 号段（Segment）仓储：`SegmentRepository` trait 与 SeaORM 实现，
 //! 含原子 `UPDATE ... RETURNING` 分配与语句超时接线。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
 use dbnexus::sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set,
 };
+#[allow(unused_imports)]
+use time::{OffsetDateTime, PrimitiveDateTime};
 use tracing::{debug, info, Instrument};
 use uuid::Uuid;
 
@@ -205,8 +209,8 @@ fn segment_info_from_returning_row(
             Some(crate::core::types::ErrorSource::new(e)),
         )
     })?;
-    let created_at: DateTime<Utc> = naive_to_utc(
-        row.try_get::<Option<NaiveDateTime>>("", "created_at")
+    let created_at: OffsetDateTime = naive_to_utc(
+        row.try_get::<Option<PrimitiveDateTime>>("", "created_at")
             .map_err(|e| {
                 crate::core::CoreError::DatabaseError(
                     e.to_string(),
@@ -214,8 +218,8 @@ fn segment_info_from_returning_row(
                 )
             })?,
     );
-    let updated_at: DateTime<Utc> = naive_to_utc(
-        row.try_get::<Option<NaiveDateTime>>("", "updated_at")
+    let updated_at: OffsetDateTime = naive_to_utc(
+        row.try_get::<Option<PrimitiveDateTime>>("", "updated_at")
             .map_err(|e| {
                 crate::core::CoreError::DatabaseError(
                     e.to_string(),
@@ -237,10 +241,10 @@ fn segment_info_from_returning_row(
     })
 }
 
-fn naive_to_utc(naive: Option<NaiveDateTime>) -> DateTime<Utc> {
+fn naive_to_utc(naive: Option<PrimitiveDateTime>) -> OffsetDateTime {
     naive
-        .map(|n| Utc.from_utc_datetime(&n))
-        .unwrap_or_else(Utc::now)
+        .map(|n| n.assume_utc())
+        .unwrap_or_else(OffsetDateTime::now_utc)
 }
 
 #[async_trait]
@@ -324,7 +328,7 @@ impl SegmentRepository for SeaOrmRepository {
             .filter(SegmentColumn::DcId.eq(dc_id))
             .set(SegmentActiveModel {
                 current_id: Set(current_id),
-                updated_at: Set(chrono::Utc::now().naive_utc()),
+                updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
                 ..Default::default()
             })
             .exec(&self.db)
@@ -363,8 +367,8 @@ impl SegmentRepository for SeaOrmRepository {
             max_id: Set(max_id),
             step: Set(step),
             delta: Set(delta),
-            created_at: Set(chrono::Utc::now().naive_utc()),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            created_at: Set(OffsetDateTime::now_utc().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
             ..Default::default()
         };
 
@@ -460,13 +464,14 @@ mod mock_tests {
         api_key_entity, biz_tag_entity, group_entity, segment_entity, workspace_entity,
     };
     use crate::core::types::id::{AlgorithmType, IdFormat};
-    use chrono::NaiveDateTime;
     use dbnexus::sea_orm::{
         DatabaseBackend, DbErr, IntoMockRow, MockDatabase, MockExecResult, MockRow, QueryTrait,
         RuntimeErr,
     };
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::PrimitiveDateTime;
 
     // ============== SegmentRepository tests ==============
 
@@ -610,11 +615,11 @@ mod mock_tests {
             ("delta".to_string(), Value::Int(Some(1))),
             (
                 "created_at".to_string(),
-                Value::ChronoDateTime(Some(fixed_datetime(1_600_000_000))),
+                Value::TimeDateTime(Some(fixed_datetime(1_600_000_000))),
             ),
             (
                 "updated_at".to_string(),
-                Value::ChronoDateTime(Some(fixed_datetime(1_700_000_000))),
+                Value::TimeDateTime(Some(fixed_datetime(1_700_000_000))),
             ),
         ])
         .into_mock_row()
@@ -1115,13 +1120,15 @@ mod mock_tests {
     /// naive_to_utc：Some 走 UTC 语义转换，None 兜底当前时间。
     #[test]
     fn test_naive_to_utc_some_and_none() {
-        let naive = NaiveDateTime::from_timestamp_opt(1_700_000_000, 0).unwrap();
+        let naive = ::time::OffsetDateTime::from_unix_timestamp(1_700_000_000)
+            .unwrap()
+            .naive_utc();
         let converted = naive_to_utc(Some(naive));
         assert_eq!(converted.timestamp(), 1_700_000_000);
 
-        let before = Utc::now();
+        let before = OffsetDateTime::now_utc();
         let fallback = naive_to_utc(None);
-        let after = Utc::now();
+        let after = OffsetDateTime::now_utc();
         assert!(
             fallback >= before && fallback <= after,
             "None 兜底必须落在当前时间附近"

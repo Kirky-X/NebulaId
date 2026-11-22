@@ -4,6 +4,11 @@
 //! 业务标签（BizTag）仓储：`BizTagRepository` trait 与 SeaORM 实现。
 //! 创建时校验 workspace/group 存在性，负责算法/格式落库、计数与健康检查。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use async_trait::async_trait;
 use dbnexus::sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
@@ -110,8 +115,8 @@ impl BizTagRepository for SeaOrmRepository {
                 biz_tag.datacenter_ids.as_ref().unwrap_or(&vec![0]),
             )
             .map_err(|e| crate::core::CoreError::InternalError(e.to_string()))?),
-            created_at: Set(chrono::Utc::now().naive_utc()),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            created_at: Set(OffsetDateTime::now_utc().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
         };
 
         let inserted = new_biz_tag.insert(&self.db).await.map_err(|e| {
@@ -195,7 +200,7 @@ impl BizTagRepository for SeaOrmRepository {
                 biz_tag.datacenter_ids.clone().unwrap_or_else(|| vec![0]),
             )
             .map_err(|e| crate::core::CoreError::InternalError(e.to_string()))?),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
             ..Default::default()
         };
 
@@ -338,13 +343,14 @@ mod mock_tests {
         api_key_entity, biz_tag_entity, group_entity, segment_entity, workspace_entity,
     };
     use crate::core::types::id::{AlgorithmType, IdFormat};
-    use chrono::NaiveDateTime;
     use dbnexus::sea_orm::{
         DatabaseBackend, DbErr, IntoMockRow, MockDatabase, MockExecResult, MockRow, QueryTrait,
         RuntimeErr,
     };
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::PrimitiveDateTime;
 
     // BizTagRepository tests
 

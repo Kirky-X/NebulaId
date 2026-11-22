@@ -1,6 +1,12 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+
 use super::hot_reload::HotReloadConfig;
 use crate::core::config::Config;
 use crate::core::database::{
@@ -1594,7 +1600,7 @@ mod repository_backed_paths {
     static INIT: Once = Once::new();
 
     pub(super) fn test_workspace(name: &str) -> Workspace {
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         Workspace {
             id: uuid::Uuid::now_v7(),
             name: name.to_string(),
@@ -1608,7 +1614,7 @@ mod repository_backed_paths {
     }
 
     fn test_group(workspace_id: uuid::Uuid, name: &str) -> Group {
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         Group {
             id: uuid::Uuid::now_v7(),
             workspace_id,

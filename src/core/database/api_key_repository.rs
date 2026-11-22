@@ -4,14 +4,20 @@
 //! API Key 仓储：`ApiKeyRepository` trait 与 SeaORM 实现，含 Argon2id 凭证
 //! 哈希/校验、两代凭证宽限期轮换、validate 冷路径与 last_used 写节流。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use async_trait::async_trait;
-use chrono::NaiveDateTime;
 use dbnexus::sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
     QuerySelect, Set,
 };
 use rand::{Rng, RngExt};
 use std::time::{Duration, Instant};
+#[allow(unused_imports)]
+use time::PrimitiveDateTime;
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -133,8 +139,8 @@ impl SeaOrmRepository {
     fn grace_columns_for_rotation(
         grace_period_seconds: u64,
         current_hash: String,
-        now: NaiveDateTime,
-    ) -> Result<(Option<String>, Option<NaiveDateTime>)> {
+        now: PrimitiveDateTime,
+    ) -> Result<(Option<String>, Option<PrimitiveDateTime>)> {
         if grace_period_seconds == 0 {
             return Ok((None, None));
         }
@@ -147,10 +153,9 @@ impl SeaOrmRepository {
         };
         let grace_seconds = i64::try_from(grace_period_seconds)
             .map_err(|_| crate::core::CoreError::InvalidInput(out_of_range()))?;
-        let delta = chrono::Duration::try_seconds(grace_seconds)
-            .ok_or_else(|| crate::core::CoreError::InvalidInput(out_of_range()))?;
+        let delta = time::Duration::seconds(grace_seconds);
         let expires_at = now
-            .checked_add_signed(delta)
+            .checked_add(delta)
             .ok_or_else(|| crate::core::CoreError::InvalidInput(out_of_range()))?;
 
         Ok((Some(current_hash), Some(expires_at)))
@@ -164,8 +169,8 @@ impl SeaOrmRepository {
         id: Uuid,
         new_secret_hash: String,
         prev_secret_hash: Option<String>,
-        rotate_expires_at: Option<NaiveDateTime>,
-        now: NaiveDateTime,
+        rotate_expires_at: Option<PrimitiveDateTime>,
+        now: PrimitiveDateTime,
     ) -> ApiKeyActiveModel {
         ApiKeyActiveModel {
             id: Set(id),
@@ -180,7 +185,7 @@ impl SeaOrmRepository {
     /// 列出一次请求允许尝试校验的凭证哈希 `(哈希, 是否上一代)`，按序短路：当代排第一；
     /// 上一代仅在 `prev_secret_hash` 非 NULL 且 `rotate_expires_at > now` 时入选（惰性判定）。
     /// INVARIANT: 桥接 DB schema 与 auth 决策层，`Model` 重构时必须同步更新。
-    fn credential_candidates(model: &ApiKeyModel, now: NaiveDateTime) -> Vec<(String, bool)> {
+    fn credential_candidates(model: &ApiKeyModel, now: PrimitiveDateTime) -> Vec<(String, bool)> {
         let mut candidates = vec![(model.key_secret_hash.clone(), false)];
 
         if let Some(prev_hash) = model.prev_secret_hash.as_ref() {
@@ -225,7 +230,7 @@ impl SeaOrmRepository {
 
         if let Some(model) = key_model {
             // 同一次请求只用一个 `now`：有效期与宽限期判定共享时刻，避免自相矛盾结论。
-            let now = chrono::Utc::now().naive_utc();
+            let now = OffsetDateTime::now_utc().naive_utc();
 
             if !model.enabled {
                 return Ok(None);
@@ -328,11 +333,10 @@ impl ApiKeyRepository for SeaOrmRepository {
         let key_secret_hash = self.hash_key(&full_key_id, &key_secret)?;
 
         // 过期时间：使用给定值，否则默认 30 天。
-        let now = chrono::Utc::now();
-        let expires_at = request.expires_at.or_else(|| {
-            now.naive_utc()
-                .checked_add_signed(chrono::Duration::days(30))
-        });
+        let now = OffsetDateTime::now_utc();
+        let expires_at = request
+            .expires_at
+            .or_else(|| now.naive_utc().checked_add(time::Duration::days(30)));
 
         let new_key = ApiKeyActiveModel {
             id: Set(Uuid::new_v4()),
@@ -473,7 +477,7 @@ impl ApiKeyRepository for SeaOrmRepository {
         let updated = ApiKeyActiveModel {
             id: Set(key_id),
             enabled: Set(false),
-            updated_at: Set(chrono::Utc::now().naive_utc()),
+            updated_at: Set(OffsetDateTime::now_utc().naive_utc()),
             ..Default::default()
         };
 
@@ -494,7 +498,7 @@ impl ApiKeyRepository for SeaOrmRepository {
     /// 本方法不节流（handler 直接调用语义为"调用即写"）；认证冷路径的节流在
     /// [`Self::should_touch_last_used`] 与 `validate_api_key` 调用点完成。
     async fn update_last_used(&self, id: Uuid) -> Result<()> {
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         ApiKeyEntity::update_many()
             .filter(ApiKeyColumn::Id.eq(id))
             .set(ApiKeyActiveModel {
@@ -596,7 +600,7 @@ impl ApiKeyRepository for SeaOrmRepository {
                 crate::core::CoreError::NotFound(format!("API key not found: {}", key_id))
             })?;
 
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         let (prev_secret_hash, rotate_expires_at) = Self::grace_columns_for_rotation(
             grace_period_seconds,
             model.key_secret_hash.clone(),
@@ -632,7 +636,8 @@ impl ApiKeyRepository for SeaOrmRepository {
     }
 
     async fn get_keys_older_than(&self, age_threshold_days: i64) -> Result<Vec<ApiKeyInfo>> {
-        let threshold = chrono::Utc::now().naive_utc() - chrono::Duration::days(age_threshold_days);
+        let threshold =
+            OffsetDateTime::now_utc().naive_utc() - time::Duration::days(age_threshold_days);
 
         let keys = ApiKeyEntity::find()
             .filter(ApiKeyColumn::CreatedAt.lt(threshold))
@@ -726,13 +731,14 @@ mod mock_tests {
         api_key_entity, biz_tag_entity, group_entity, segment_entity, workspace_entity,
     };
     use crate::core::types::id::{AlgorithmType, IdFormat};
-    use chrono::NaiveDateTime;
     use dbnexus::sea_orm::{
         DatabaseBackend, DbErr, IntoMockRow, MockDatabase, MockExecResult, MockRow, QueryTrait,
         RuntimeErr,
     };
     use std::collections::BTreeMap;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::PrimitiveDateTime;
 
     // Pure-logic functions (no DB)
 
@@ -1245,7 +1251,7 @@ mod mock_tests {
         key_id: &str,
         new_secret: &str,
         old_secret: Option<&str>,
-        rotate_expires_at: Option<NaiveDateTime>,
+        rotate_expires_at: Option<PrimitiveDateTime>,
     ) -> ApiKeyModel {
         api_key_entity::Model {
             key_secret_hash: repo.hash_key(key_id, new_secret).unwrap(),
@@ -1255,8 +1261,8 @@ mod mock_tests {
         }
     }
 
-    fn grace_window_from_now(seconds: i64) -> NaiveDateTime {
-        chrono::Utc::now().naive_utc() + chrono::Duration::seconds(seconds)
+    fn grace_window_from_now(seconds: i64) -> PrimitiveDateTime {
+        OffsetDateTime::now_utc().naive_utc() + time::Duration::seconds(seconds)
     }
 
     /// 宽限期内旧凭证仍可用，且必须标记为「命中上一代凭证」
@@ -1371,7 +1377,7 @@ mod mock_tests {
             "niad_never_rotated",
             "new-secret-value-aaa",
             None,
-            Some(now + chrono::Duration::seconds(3600)),
+            Some(now + time::Duration::seconds(3600)),
         );
 
         let candidates = SeaOrmRepository::credential_candidates(&model, now);
@@ -2094,7 +2100,7 @@ mod mock_tests {
         let expires_at = rotated
             .grace_expires_at
             .expect("grace > 0 必须回传宽限期截止时刻");
-        let offset = (expires_at - chrono::Utc::now().naive_utc()).num_seconds();
+        let offset = (expires_at - OffsetDateTime::now_utc().naive_utc()).num_seconds();
         assert!(
             (3595..=3605).contains(&offset),
             "回传时刻应为 now + 3600s，实际偏移 {offset}s"

@@ -4,6 +4,10 @@
 //! Segment 算法模块：基于号段的 ID 生成，含双缓冲、动态切换与多数据中心健康探测。
 //! 生产路径经 [`DbSegmentLoader`] 从仓储分配号段；`SegmentAlgorithm::new` 默认装配
 //! [`UnconfiguredSegmentLoader`]（显性报错），需在装配处注入；`cfg(test)` 下默认注入内存造段器。
+
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::algorithm::{
     AlgorithmMetricsSnapshot, GenerateContext, HealthStatus, IdAlgorithm,
 };
@@ -1590,8 +1594,8 @@ mod tests {
             max_id,
             step: 1000,
             delta: 1,
-            created_at: chrono::Utc::now(),
-            updated_at: chrono::Utc::now(),
+            created_at: OffsetDateTime::now_utc(),
+            updated_at: OffsetDateTime::now_utc(),
         }
     }
 

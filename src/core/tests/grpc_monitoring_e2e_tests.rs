@@ -6,6 +6,14 @@
 //! gRPC 服务与监控端到端测试：Generate/BatchGenerate/Parse/HealthCheck、QPS 滑动窗口、
 //! 告警评估/通知、热重载变更检测；直接调 trait/公共 API（流式除外，走真实传输）。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::Duration;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+use time::PrimitiveDateTime;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -599,8 +607,8 @@ mod grpc_auth {
                 status: "active".to_string(),
                 max_groups: 10,
                 max_biz_tags: 100,
-                created_at: chrono::Utc::now().to_rfc3339(),
-                updated_at: chrono::Utc::now().to_rfc3339(),
+                created_at: OffsetDateTime::now_utc().to_rfc3339(),
+                updated_at: OffsetDateTime::now_utc().to_rfc3339(),
                 user_api_key: None,
             }))
         });
@@ -707,11 +715,7 @@ mod grpc_auth {
     struct StatefulKeyRepo;
 
     /// 构造 key 行（`ApiKeyInfo = ApiKey`，字段见 `api_key_entity.rs`）
-    fn key_row(
-        key_id: &str,
-        enabled: bool,
-        expires_at: Option<chrono::NaiveDateTime>,
-    ) -> ApiKeyInfo {
+    fn key_row(key_id: &str, enabled: bool, expires_at: Option<PrimitiveDateTime>) -> ApiKeyInfo {
         ApiKeyInfo {
             id: Uuid::new_v4(),
             key_id: key_id.to_string(),
@@ -724,17 +728,17 @@ mod grpc_auth {
             enabled,
             expires_at,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
     /// 昨天 —— 已过期；明天 —— 未过期
-    fn yesterday() -> chrono::NaiveDateTime {
-        chrono::Utc::now().naive_utc() - chrono::Duration::days(1)
+    fn yesterday() -> PrimitiveDateTime {
+        OffsetDateTime::now_utc().naive_utc() - Duration::days(1)
     }
 
-    fn tomorrow() -> chrono::NaiveDateTime {
-        chrono::Utc::now().naive_utc() + chrono::Duration::days(1)
+    fn tomorrow() -> PrimitiveDateTime {
+        OffsetDateTime::now_utc().naive_utc() + Duration::days(1)
     }
 
     #[async_trait::async_trait]
@@ -772,7 +776,7 @@ mod grpc_auth {
                 return Ok(None);
             }
             if let Some(expires_at) = row.expires_at {
-                if expires_at < chrono::Utc::now().naive_utc() {
+                if expires_at < OffsetDateTime::now_utc().naive_utc() {
                     return Ok(None);
                 }
             }
@@ -1510,8 +1514,8 @@ mod grpc_authz {
             status: "active".to_string(),
             max_groups: 10,
             max_biz_tags: 100,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
             user_api_key: None,
         }
     }

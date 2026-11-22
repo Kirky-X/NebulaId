@@ -5,6 +5,9 @@
 //! 熔断态是纯观测态：请求路径只读 `is_degraded`，`circuit_breaker_state` 仅供指标观测。
 //! `record_request`/`get_metrics` 等为告警管道预留，暂无请求级门禁入口。
 
+#[allow(unused_imports)]
+use ::time::OffsetDateTime;
+
 use crate::core::algorithm::{audit_trait::DynAuditLogger, HealthStatus, IdAlgorithm};
 use crate::core::AlgorithmType;
 use arc_swap::ArcSwap;
@@ -2049,7 +2052,7 @@ mod tests {
                 ids: vec![crate::core::types::Id::from_u128(1); size],
                 algorithm: self.alg_type,
                 biz_tag: String::new(),
-                generated_at: chrono::Utc::now(),
+                generated_at: OffsetDateTime::now_utc(),
             })
         }
 

@@ -1,6 +1,11 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::{OffsetDateTime, PrimitiveDateTime};
+
 use sdforge::utoipa::ToSchema;
 use sdforge::validator::Validate;
 use serde::{Deserialize, Serialize};
@@ -174,7 +179,7 @@ impl ErrorResponse {
             message,
             details: None,
             request_id: uuid::Uuid::new_v4().to_string(),
-            timestamp: chrono::Utc::now().timestamp_millis(),
+            timestamp: OffsetDateTime::now_utc().timestamp_millis(),
         }
     }
 
@@ -752,13 +757,13 @@ pub struct GroupListParams {
     pub page_size: u64,
 }
 
-/// Shared utility: Convert NaiveDateTime to RFC3339 formatted string
-pub fn naive_to_rfc3339(dt: chrono::NaiveDateTime) -> String {
-    chrono::DateTime::<chrono::Utc>::from_naive_utc_and_offset(dt, chrono::Utc).to_rfc3339()
+/// Shared utility: Convert PrimitiveDateTime to RFC3339 formatted string
+pub fn naive_to_rfc3339(dt: PrimitiveDateTime) -> String {
+    dt.and_utc().to_rfc3339()
 }
 
 /// Shared utility: Convert `DateTime<FixedOffset>` to RFC3339 formatted string
-pub fn datetime_to_rfc3339(dt: chrono::DateTime<chrono::FixedOffset>) -> String {
+pub fn datetime_to_rfc3339(dt: OffsetDateTime) -> String {
     dt.to_rfc3339()
 }
 
@@ -956,7 +961,7 @@ mod tests {
     use crate::core::database::{ApiKeyResponse as CoreApiKeyResponse, ApiKeyRole as CoreRole};
 
     fn core_api_key_response(role: CoreRole) -> CoreApiKeyResponse {
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         CoreApiKeyResponse {
             id: uuid::Uuid::new_v4(),
             key_id: "k".to_string(),
@@ -1330,14 +1335,14 @@ mod tests {
 
     #[test]
     fn test_datetime_to_rfc3339_preserves_offset() {
-        let dt = chrono::DateTime::parse_from_rfc3339("2026-07-20T12:30:45+08:00").unwrap();
+        let dt = crate::core::time_ext::parse_from_rfc3339("2026-07-20T12:30:45+08:00").unwrap();
         let rfc = datetime_to_rfc3339(dt);
         assert_eq!(rfc, "2026-07-20T12:30:45+08:00");
     }
 
     #[test]
     fn test_datetime_to_rfc3339_utc() {
-        let dt = chrono::DateTime::parse_from_rfc3339("2026-01-15T08:00:00+00:00").unwrap();
+        let dt = crate::core::time_ext::parse_from_rfc3339("2026-01-15T08:00:00+00:00").unwrap();
         let rfc = datetime_to_rfc3339(dt);
         assert_eq!(rfc, "2026-01-15T08:00:00+00:00");
     }
@@ -1346,18 +1351,18 @@ mod tests {
 
     #[test]
     fn test_naive_to_rfc3339_returns_valid_rfc3339_with_utc_offset() {
-        let dt = chrono::NaiveDate::from_ymd_opt(2026, 7, 20)
-            .unwrap()
-            .and_hms_opt(12, 30, 45)
-            .unwrap();
+        let dt = PrimitiveDateTime::new(
+            time::Date::from_calendar_date(2026, time::Month::July, 20).unwrap(),
+            time::Time::from_hms(12, 30, 45).unwrap(),
+        );
         let rfc = naive_to_rfc3339(dt);
-        let parsed = chrono::DateTime::parse_from_rfc3339(&rfc).unwrap();
+        let parsed = crate::core::time_ext::parse_from_rfc3339(&rfc).unwrap();
         assert_eq!(parsed.timestamp(), dt.and_utc().timestamp());
-        // NaiveDateTime is interpreted as UTC, so offset must be +00:00.
+        // PrimitiveDateTime is interpreted as UTC, so offset must be +00:00.
         // `local_minus_utc` is an inherent method on `FixedOffset`;
         // the redundant `.fix` call was removed (chrono 0.4.45 dropped
         // the `Offset::fix` method that required the `Offset` trait import).
-        assert_eq!(parsed.offset().local_minus_utc(), 0);
+        assert!(parsed.offset().is_utc());
     }
 
     // Request struct validation (Validate derive)

@@ -1,6 +1,13 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[cfg(test)]
+#[allow(unused_imports)]
+use crate::core::time_ext::DurationCompat;
+
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::types::error::CoreError;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -164,7 +171,7 @@ pub struct IdBatch {
     pub ids: Vec<Id>,
     pub algorithm: AlgorithmType,
     pub biz_tag: String,
-    pub generated_at: chrono::DateTime<chrono::Utc>,
+    pub generated_at: OffsetDateTime,
 }
 
 impl IdBatch {
@@ -173,7 +180,7 @@ impl IdBatch {
             ids,
             algorithm,
             biz_tag,
-            generated_at: chrono::Utc::now(),
+            generated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -183,7 +190,7 @@ impl IdBatch {
             ids,
             algorithm: AlgorithmType::Segment,
             biz_tag: String::new(),
-            generated_at: chrono::Utc::now(),
+            generated_at: OffsetDateTime::now_utc(),
         }
     }
 
@@ -674,8 +681,8 @@ mod tests {
         assert_eq!(batch.algorithm, AlgorithmType::Snowflake);
         assert_eq!(batch.biz_tag, "order");
         // generated_at 应为当前时间附近
-        let now = chrono::Utc::now();
-        let diff = now.signed_duration_since(batch.generated_at);
+        let now = OffsetDateTime::now_utc();
+        let diff = now - batch.generated_at;
         assert!(
             diff.num_seconds().abs() < 5,
             "generated_at should be recent"

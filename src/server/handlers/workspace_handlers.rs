@@ -3,6 +3,9 @@
 
 //! Workspace / Group management handlers (rule 25 split).
 
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use super::helpers::{map_db_error, map_uuid_error};
 use crate::core::{CoreError, Result};
 use crate::server::models::{
@@ -270,12 +273,16 @@ mod tests {
         ApiKeyInfo, ApiKeyRepository, ApiKeyResponse as CoreApiKeyResponse, ApiKeyRole,
         ApiKeyWithSecret,
     };
+    #[allow(unused_imports)]
+    use crate::core::time_ext::TimeCompat;
     use crate::core::CoreError;
     use crate::server::config::management::ConfigManagementService;
     use crate::server::handlers::mock_generator::MockIdGenerator;
     use crate::server::handlers::ApiHandlers;
     use crate::server::models::*;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::OffsetDateTime;
     use uuid::Uuid;
 
     use crate::server::handlers::mock_tests::{MockApiKeyRepository, MockConfigManagementService};
@@ -311,8 +318,8 @@ mod tests {
             status: "active".to_string(),
             max_groups: 10,
             max_biz_tags: 100,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
             user_api_key: None,
         }
     }
@@ -329,7 +336,7 @@ mod tests {
                 rate_limit: 10000,
                 enabled: true,
                 expires_at: None,
-                created_at: chrono::Utc::now().naive_utc(),
+                created_at: OffsetDateTime::now_utc().naive_utc(),
             },
             key_secret: "test-secret-value-12345".to_string(),
             grace_expires_at: None,
@@ -349,7 +356,7 @@ mod tests {
             enabled: true,
             expires_at: None,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
@@ -760,8 +767,8 @@ mod tests {
             name: "test-group".to_string(),
             description: Some("Test group".to_string()),
             max_biz_tags: 50,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
         };
         let group_clone = group.clone();
         let expected_name = group.name.clone();
@@ -815,8 +822,8 @@ mod tests {
             name: "test-group".to_string(),
             description: None,
             max_biz_tags: 50,
-            created_at: chrono::Utc::now().to_rfc3339(),
-            updated_at: chrono::Utc::now().to_rfc3339(),
+            created_at: OffsetDateTime::now_utc().to_rfc3339(),
+            updated_at: OffsetDateTime::now_utc().to_rfc3339(),
         };
         let group_clone = group.clone();
         let mut mock_config = MockWorkspaceTestService::new();

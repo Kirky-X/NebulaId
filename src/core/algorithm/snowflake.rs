@@ -3,6 +3,11 @@
 
 //! Snowflake ID generation algorithm：生产 [`SnowflakeAlgorithm`] 及其
 //! [`IdAlgorithm`] 实现（含重启时钟守卫与位布局解析权威类型）。
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::algorithm::snowflake_state::{self, SnowflakeStateFile};
 use crate::core::algorithm::{
     AlgorithmMetricsSnapshot, GenerateContext, HealthStatus, IdAlgorithm,
@@ -144,7 +149,7 @@ fn persist_state(path: &std::path::Path, dc_id: u8, worker_id: u8, last_issued_t
         last_issued_ts,
         dc_id,
         worker_id,
-        saved_at: chrono::Utc::now().to_rfc3339(),
+        saved_at: OffsetDateTime::now_utc().to_rfc3339(),
     };
     if let Err(e) = snowflake_state::save(path, &state) {
         tracing::warn!(
@@ -1173,7 +1178,7 @@ mod tests {
                 last_issued_ts: SnowflakeAlgorithm::get_timestamp() + 10_000,
                 dc_id: 0,
                 worker_id: 0,
-                saved_at: chrono::Utc::now().to_rfc3339(),
+                saved_at: OffsetDateTime::now_utc().to_rfc3339(),
             },
         )
         .expect("seed state file");
@@ -1206,7 +1211,7 @@ mod tests {
                 last_issued_ts: SnowflakeAlgorithm::get_timestamp() + 10_000,
                 dc_id: 0,
                 worker_id: 0,
-                saved_at: chrono::Utc::now().to_rfc3339(),
+                saved_at: OffsetDateTime::now_utc().to_rfc3339(),
             },
         )
         .expect("seed state file");

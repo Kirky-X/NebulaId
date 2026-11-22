@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use dbnexus::sea_orm::entity::prelude::*;
+#[allow(unused_imports)]
+use time::PrimitiveDateTime;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "nebula_segments", schema_name = "nebula_id")]
@@ -18,8 +20,8 @@ pub struct Model {
     /// 发号封顶（NULL = 不封顶）：分配 UPDATE 带
     /// `ceiling IS NULL OR current_id + step <= ceiling` 守卫，到顶返回 SegmentExhausted。
     pub ceiling: Option<i64>,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
+    pub created_at: PrimitiveDateTime,
+    pub updated_at: PrimitiveDateTime,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

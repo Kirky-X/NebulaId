@@ -1,6 +1,9 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -61,7 +64,8 @@ pub struct AuditEvent {
     pub resource: String,
     pub result: AuditResult,
     pub details: Option<serde_json::Value>,
-    pub timestamp: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub timestamp: OffsetDateTime,
 }
 
 impl AuditEvent {
@@ -79,7 +83,7 @@ impl AuditEvent {
             resource,
             result,
             details: None,
-            timestamp: chrono::Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         }
     }
 
@@ -199,6 +203,36 @@ pub type DynAuditLogger = Arc<dyn AuditLogger>;
 mod tests {
     use super::*;
     use std::sync::Mutex;
+
+    // 固定时刻：迁移到 time 后只改本 helper，下方断言一字不改。
+    fn pinned_timestamp() -> OffsetDateTime {
+        time::PrimitiveDateTime::new(
+            time::Date::from_calendar_date(2026, time::Month::November, 18).unwrap(),
+            time::Time::MIDNIGHT,
+        )
+        .assume_utc()
+    }
+
+    /// 钉格式：chrono OffsetDateTime serde 输出须为 Z 后缀、零小数位省略的 RFC3339。
+    #[test]
+    fn core_audit_event_timestamp_serde_format_is_pinned() {
+        let event = AuditEvent {
+            event_type: AuditEventType::IdGeneration,
+            workspace_id: Some("ws".to_string()),
+            action: "act".to_string(),
+            resource: "res".to_string(),
+            result: AuditResult::Success,
+            details: None,
+            timestamp: pinned_timestamp(),
+        };
+        let json = serde_json::to_string(&event).unwrap();
+        assert_eq!(
+            json,
+            r#"{"event_type":"IdGeneration","workspace_id":"ws","action":"act","resource":"res","result":"Success","details":null,"timestamp":"2026-11-18T00:00:00Z"}"#
+        );
+        let back: AuditEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.timestamp, pinned_timestamp());
+    }
 
     struct RecordingLogger {
         events: Mutex<Vec<AuditEvent>>,

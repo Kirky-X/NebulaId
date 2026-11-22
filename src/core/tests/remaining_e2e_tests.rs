@@ -6,6 +6,13 @@
 //! 剩余功能模块端到端测试：ParseRequest 边界、密钥轮换宽限期 clamp、仓储 CRUD、
 //! AlertManager 生命周期；workspace 权限校验因函数私有跳过（router.rs 单元测试已覆盖）。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::Duration;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -436,10 +443,10 @@ impl ApiKeyRepository for CrudApiKeyRepo {
             .clone()
             .unwrap_or_else(|| format!("mock-secret-{}", Uuid::new_v4()));
 
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         let expires_at = request
             .expires_at
-            .or_else(|| now.checked_add_signed(chrono::Duration::days(30)));
+            .or_else(|| now.checked_add(Duration::days(30)));
 
         let id = Uuid::new_v4();
         let info = ApiKey {
@@ -623,7 +630,7 @@ impl ApiKeyRepository for RecordingApiKeyRepo {
                 rate_limit: 1000,
                 enabled: true,
                 expires_at: None,
-                created_at: chrono::Utc::now().naive_utc(),
+                created_at: OffsetDateTime::now_utc().naive_utc(),
             },
             key_secret: "mock-secret".to_string(),
             grace_expires_at: None,
@@ -699,7 +706,7 @@ impl ApiKeyRepository for RecordingApiKeyRepo {
                 rate_limit: 1000,
                 enabled: true,
                 expires_at: None,
-                created_at: chrono::Utc::now().naive_utc(),
+                created_at: OffsetDateTime::now_utc().naive_utc(),
             },
             key_secret: "rotated-secret".to_string(),
             grace_expires_at: None,

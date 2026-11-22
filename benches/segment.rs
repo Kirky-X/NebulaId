@@ -151,8 +151,8 @@ impl MonotonicRepo {
             max_id: start + self.span,
             step: self.span as u32,
             delta: 1,
-            created_at: chrono::Utc::now(),
-            updated_at: chrono::Utc::now(),
+            created_at: time::OffsetDateTime::now_utc(),
+            updated_at: time::OffsetDateTime::now_utc(),
         }
     }
 }

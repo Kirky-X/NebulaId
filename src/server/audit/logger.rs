@@ -1,14 +1,18 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+
 use crate::core::algorithm::{AuditEvent as CoreAuditEvent, AuditLogger as CoreAuditLoggerTrait};
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
 use tokio::sync::{mpsc, Mutex};
 use tokio::task::JoinHandle;
 use tracing::info;
@@ -21,7 +25,7 @@ pub use crate::core::algorithm::{AuditEventType, AuditResult};
 /// 高 44 位时间戳保证进程重启后 ID 单调递增不冲突；低 20 位进程内计数器。
 fn next_audit_event_id() -> u64 {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let unix_ms = Utc::now().timestamp_millis() as u64;
+    let unix_ms = OffsetDateTime::now_utc().timestamp_millis() as u64;
     let c = COUNTER.fetch_add(1, Ordering::SeqCst) & 0xFFFFF;
     (unix_ms << 20) | c
 }
@@ -29,7 +33,8 @@ fn next_audit_event_id() -> u64 {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuditEvent {
     pub id: u64,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub timestamp: OffsetDateTime,
     pub event_type: AuditEventType,
     pub workspace_id: Option<String>,
     pub user_id: Option<String>,
@@ -53,7 +58,7 @@ impl AuditEvent {
     ) -> Self {
         Self {
             id: next_audit_event_id(),
-            timestamp: Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
             event_type,
             workspace_id,
             user_id: None,
@@ -1018,6 +1023,37 @@ impl CoreAuditLoggerTrait for AuditLogger {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // 固定时刻：迁移到 time 后只改本 helper，下方断言一字不改。
+    fn pinned_timestamp() -> OffsetDateTime {
+        time::PrimitiveDateTime::new(
+            time::Date::from_calendar_date(2026, time::Month::November, 18).unwrap(),
+            time::Time::MIDNIGHT,
+        )
+        .assume_utc()
+    }
+
+    /// 钉格式：chrono OffsetDateTime serde 输出须为 Z 后缀、零小数位省略的 RFC3339。
+    /// 本断言是 AuditEvent 对外 JSON 基线，迁移到 time 后一字不改且仍全绿。
+    #[test]
+    fn audit_event_timestamp_serde_format_is_pinned() {
+        let mut event = AuditEvent::new(
+            AuditEventType::IdGeneration,
+            Some("ws".to_string()),
+            "act".to_string(),
+            "res".to_string(),
+            AuditResult::Success,
+        );
+        event.id = 42;
+        event.timestamp = pinned_timestamp();
+        let json = serde_json::to_string(&event).unwrap();
+        assert_eq!(
+            json,
+            r#"{"id":42,"timestamp":"2026-11-18T00:00:00Z","event_type":"IdGeneration","workspace_id":"ws","user_id":null,"action":"act","resource":"res","result":"Success","details":null,"client_ip":null,"user_agent":null,"duration_ms":0,"error_message":null}"#
+        );
+        let back: AuditEvent = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.timestamp, pinned_timestamp());
+    }
 
     #[tokio::test]
     async fn test_audit_logger_creation() {
@@ -2521,7 +2557,7 @@ mod tests {
             resource: "health".to_string(),
             result: AuditResult::Unknown,
             details: None,
-            timestamp: chrono::Utc::now(),
+            timestamp: OffsetDateTime::now_utc(),
         };
 
         CoreAuditLoggerTrait::log(&logger, core_event).await;

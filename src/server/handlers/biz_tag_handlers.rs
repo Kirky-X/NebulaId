@@ -3,6 +3,11 @@
 
 //! BizTag CRUD handlers (rule 25 split).
 
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use crate::core::{CoreError, Result};
 use crate::server::models::{
     naive_to_rfc3339, BizTagListResponse, BizTagResponse, CreateBizTagRequest, ErrorResponse,
@@ -369,8 +374,8 @@ mod tests {
             base_step: 100,
             max_step: 1000,
             datacenter_ids: vec![0],
-            created_at: chrono::Utc::now().naive_utc(),
-            updated_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
+            updated_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 

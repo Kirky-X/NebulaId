@@ -3,6 +3,11 @@
 
 //! trait-kit Kit 范式装配的嵌入式 SDK 门面（feature `sdk` 门控）。
 
+#[allow(unused_imports)]
+use crate::core::time_ext::{DurationCompat, TimeCompat};
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -973,15 +978,15 @@ mod tests {
         use dbnexus::sea_orm::{DatabaseBackend, IntoMockRow, MockDatabase, MockRow};
         use std::collections::BTreeMap;
 
-        let now = chrono::Utc::now().naive_utc();
+        let now = OffsetDateTime::now_utc().naive_utc();
         let row: MockRow = BTreeMap::from([
             ("id".to_string(), Value::BigInt(Some(1))),
             ("start_id".to_string(), Value::BigInt(Some(9000))),
             ("max_id".to_string(), Value::BigInt(Some(9005))),
             ("step".to_string(), Value::Int(Some(100))),
             ("delta".to_string(), Value::Int(Some(1))),
-            ("created_at".to_string(), Value::ChronoDateTime(Some(now))),
-            ("updated_at".to_string(), Value::ChronoDateTime(Some(now))),
+            ("created_at".to_string(), Value::TimeDateTime(Some(now))),
+            ("updated_at".to_string(), Value::TimeDateTime(Some(now))),
         ])
         .into_mock_row();
 
@@ -1405,8 +1410,8 @@ mod tests {
                     max_id: 2000,
                     step: 1000,
                     delta: 1,
-                    created_at: chrono::Utc::now(),
-                    updated_at: chrono::Utc::now(),
+                    created_at: OffsetDateTime::now_utc(),
+                    updated_at: OffsetDateTime::now_utc(),
                 })
             }
 

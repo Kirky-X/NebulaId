@@ -1725,7 +1725,10 @@ mod tests {
                         rate_limit: 10000,
                         enabled: true,
                         expires_at: None,
-                        created_at: chrono::Utc::now().naive_utc(),
+                        created_at: {
+                            let now = time::OffsetDateTime::now_utc();
+                            time::PrimitiveDateTime::new(now.date(), now.time())
+                        },
                     },
                     key_secret: "mock_secret".to_string(),
                     grace_expires_at: None,
@@ -1814,7 +1817,10 @@ mod tests {
                         rate_limit: 10000,
                         enabled: true,
                         expires_at: None,
-                        created_at: chrono::Utc::now().naive_utc(),
+                        created_at: {
+                            let now = time::OffsetDateTime::now_utc();
+                            time::PrimitiveDateTime::new(now.date(), now.time())
+                        },
                     },
                     key_secret: "mock_rotated_secret".to_string(),
                     grace_expires_at: None,
@@ -1878,7 +1884,10 @@ mod tests {
                         rate_limit: 10000,
                         enabled: true,
                         expires_at: None,
-                        created_at: chrono::Utc::now().naive_utc(),
+                        created_at: {
+                            let now = time::OffsetDateTime::now_utc();
+                            time::PrimitiveDateTime::new(now.date(), now.time())
+                        },
                     },
                     key_secret: "mock_secret".to_string(),
                     grace_expires_at: None,
@@ -1967,7 +1976,10 @@ mod tests {
                         rate_limit: 10000,
                         enabled: true,
                         expires_at: None,
-                        created_at: chrono::Utc::now().naive_utc(),
+                        created_at: {
+                            let now = time::OffsetDateTime::now_utc();
+                            time::PrimitiveDateTime::new(now.date(), now.time())
+                        },
                     },
                     key_secret: "mock_rotated_secret".to_string(),
                     grace_expires_at: None,

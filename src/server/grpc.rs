@@ -1,6 +1,14 @@
 // Copyright (c) 2025-2026 Kirky.X🌠
 // SPDX-License-Identifier: Apache-2.0
 
+#[allow(unused_imports)]
+use time::Duration;
+
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+#[allow(unused_imports)]
+use time::{OffsetDateTime, PrimitiveDateTime};
+
 use crate::core::types::CoreError;
 use crate::server::handlers::helpers::{authorize_workspace_access, core_error_to_grpc_status};
 use crate::server::handlers::ApiHandlers;
@@ -37,7 +45,7 @@ pub struct GrpcServer {
 /// proto 的 `timestamp` 是 `int64`，handlers 装配的是 RFC3339 文本；直接
 /// 按 `i64` 解析恒失败并静默回退 0，使响应字段恒为 0（调用方拿到假时间）。
 fn rfc3339_to_unix_millis(timestamp: &str) -> i64 {
-    chrono::DateTime::parse_from_rfc3339(timestamp)
+    crate::core::time_ext::parse_from_rfc3339(timestamp)
         .map(|dt| dt.timestamp_millis())
         .unwrap_or(0)
 }
@@ -348,7 +356,7 @@ async fn classify_miss(auth: &ApiKeyAuth, key_id: &str, client_ip: &str) -> Stat
                 KeyMiss::Disabled
             } else if info
                 .expires_at
-                .is_some_and(|at| at < chrono::Utc::now().naive_utc())
+                .is_some_and(|at| at < OffsetDateTime::now_utc().naive_utc())
             {
                 KeyMiss::Expired
             } else {
@@ -949,7 +957,7 @@ mod tests {
         }
     }
 
-    fn stub_row(enabled: bool, expires_at: Option<chrono::NaiveDateTime>) -> ApiKeyInfo {
+    fn stub_row(enabled: bool, expires_at: Option<PrimitiveDateTime>) -> ApiKeyInfo {
         ApiKey {
             id: Uuid::new_v4(),
             key_id: "stub-key".to_string(),
@@ -962,7 +970,7 @@ mod tests {
             enabled,
             expires_at,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 
@@ -1141,7 +1149,7 @@ mod tests {
     /// 凭证无效但 key 行已过期 → permission_denied（key_expired）。
     #[tokio::test]
     async fn test_authenticate_expired_key_permission_denied() {
-        let past = chrono::Utc::now().naive_utc() - chrono::Duration::days(1);
+        let past = OffsetDateTime::now_utc().naive_utc() - Duration::days(1);
         let server = auth_grpc_server(
             AuthStubRepo::with_row(Some(stub_row(true, Some(past)))),
             true,
@@ -1156,7 +1164,7 @@ mod tests {
     /// 凭证无效但 key 行有效 → bad_secret（unauthenticated）。
     #[tokio::test]
     async fn test_authenticate_bad_secret_unauthenticated() {
-        let future = chrono::Utc::now().naive_utc() + chrono::Duration::days(1);
+        let future = OffsetDateTime::now_utc().naive_utc() + Duration::days(1);
         let server = auth_grpc_server(
             AuthStubRepo::with_row(Some(stub_row(true, Some(future)))),
             true,

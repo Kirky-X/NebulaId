@@ -3,6 +3,8 @@
 
 use dbnexus::sea_orm::entity::prelude::*;
 use serde::{Deserialize, Serialize};
+#[allow(unused_imports)]
+use time::PrimitiveDateTime;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "groups", schema_name = "nebula_id")]
@@ -14,8 +16,8 @@ pub struct Model {
     pub name: String,
     pub description: Option<String>,
     pub max_biz_tags: i32,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
+    pub created_at: PrimitiveDateTime,
+    pub updated_at: PrimitiveDateTime,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
@@ -51,8 +53,8 @@ pub struct Group {
     pub name: String,
     pub description: Option<String>,
     pub max_biz_tags: i32,
-    pub created_at: DateTime,
-    pub updated_at: DateTime,
+    pub created_at: PrimitiveDateTime,
+    pub updated_at: PrimitiveDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

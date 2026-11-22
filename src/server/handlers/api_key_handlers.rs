@@ -3,6 +3,12 @@
 
 //! API Key 管理 handlers 与 `KeyRotationHandle`（impl 拆分到子模块）。
 
+#[allow(unused_imports)]
+use time::OffsetDateTime;
+
+#[allow(unused_imports)]
+use crate::core::time_ext::TimeCompat;
+
 use super::helpers::map_db_error;
 use crate::core::database::{ApiKeyRole, CreateApiKeyRequest as CoreCreateApiKeyRequest};
 use crate::core::{CoreError, Result};
@@ -94,14 +100,14 @@ impl super::ApiHandlers {
 
         let expires_at = match &req.expires_at {
             Some(ts) => Some(
-                chrono::DateTime::parse_from_rfc3339(ts)
+                crate::core::time_ext::parse_from_rfc3339(ts)
                     .map_err(|_| {
                         CoreError::InvalidIdFormat(
                             t!("api.error.handlers.api_key_handlers.invalid_expires_at_format")
                                 .to_string(),
                         )
                     })?
-                    .with_timezone(&chrono::Utc)
+                    .to_offset(time::UtcOffset::UTC)
                     .naive_utc(),
             ),
             None => None,
@@ -328,6 +334,7 @@ pub fn revoke_api_key_docs() {}
 #[cfg(test)]
 mod tests {
     use crate::core::database::{ApiKeyInfo, ApiKeyRepository, ApiKeyRole};
+    use crate::core::time_ext::TimeCompat;
     use crate::core::CoreError;
     use crate::server::config::management::ConfigManagementService;
     use crate::server::handlers::mock_generator::MockIdGenerator;
@@ -335,6 +342,8 @@ mod tests {
     use crate::server::handlers::ApiHandlers;
     use crate::server::models::CreateApiKeyRequest;
     use std::sync::Arc;
+    #[allow(unused_imports)]
+    use time::OffsetDateTime;
     use uuid::Uuid;
 
     // 断言失败只报「期望什么 / 实际属于哪一类」，不回显 handler 返回值：载荷含
@@ -366,7 +375,7 @@ mod tests {
             enabled,
             expires_at: None,
             last_used_at: None,
-            created_at: chrono::Utc::now().naive_utc(),
+            created_at: OffsetDateTime::now_utc().naive_utc(),
         }
     }
 

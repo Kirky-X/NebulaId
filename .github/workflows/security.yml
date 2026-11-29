@@ -45,7 +45,7 @@ jobs:
         # SHA 钉住 tag 对应 commit，与本工作区 vecboost 仓已采用的写法一致。
         # v0.8.1（2026-11 本地取代 dependabot PR #50，其 head 分支被 dependabot-branch-cleanup
         # 清理删除无法合并）：默认 zizmor 1.32。
-        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
       - name: gitleaks 密钥扫描
         # 第三方 action 钉 SHA：可变 tag（@v2）可被上游重指，与本文件其余 action 一致。
         uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
